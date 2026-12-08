@@ -2,7 +2,7 @@
 
 export const api = axios.create({
     withCredentials: true,
-    timeout: 20000,
+    baseURL: import.meta.env.VITE_API_URL || "http://localhost:4000"
 });
 
 export function getErrorMessage(err: unknown, fallback = "Something went wrong"): string {

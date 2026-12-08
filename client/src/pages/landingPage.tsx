@@ -13,20 +13,7 @@ export default function LandingPage() {
             <span className="font-semibold text-lg tracking-tight">CloudVault</span>
           </div>
 
-          <div className="flex items-center gap-3">
-            <Link
-              to="/login"
-              className="px-4 py-2 text-sm font-medium text-slate-300 hover:text-white transition"
-            >
-              Sign In
-            </Link>
-            <Link
-              to="/register"
-              className="px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition shadow-sm"
-            >
-              Create Free Account
-            </Link>
-          </div>
+       
         </div>
       </header>
 

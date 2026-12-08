@@ -28,7 +28,7 @@ const port = 3000;
 app.set("trust proxy", 1);
 app.use(pinoHttp({ logger}))
 app.use(cors({
-    origin : process.env.CORS_ORIGIN || "http://localhost:5173",
+    origin : process.env.CORS_ORIGIN,
     credentials: true,
 }))
 

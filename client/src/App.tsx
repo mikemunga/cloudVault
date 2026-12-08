@@ -3,6 +3,7 @@ import { useAuthStore } from "./store/useAuthStore";
 import { GuestRoute, ProtectedRoute } from "./components/RouteGuards";
 import AuthForm from "./components/AuthForm";
 import Upload from "./upload";
+import LandingPage from "./pages/landingPage";
 
 async function protectedLoader() {
     const store = useAuthStore.getState();
@@ -67,6 +68,7 @@ const router = createBrowserRouter([
         HydrateFallback: () => <div className="min-h-dvh bg-slate-950" />,
         element: <GuestRoute />,
         children: [
+            {path: "/", element: <LandingPage/>},
             { path: "/login", element: <AuthForm mode="login" /> },
             { path: "/register", element: <AuthForm mode="register" /> },
         ],

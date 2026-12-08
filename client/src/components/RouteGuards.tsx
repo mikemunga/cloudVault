@@ -4,7 +4,7 @@ import { useAuthStore } from "../store/useAuthStore";
 export function ProtectedRoute() {
     const { user, isCheckingSession } = useAuthStore();
     if (isCheckingSession) return null;
-    return user ? <Outlet /> : <Navigate to="/login" replace />;
+    return user ? <Outlet /> : <Navigate to="/" replace />;
 }
 
 export function GuestRoute() {

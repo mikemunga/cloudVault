@@ -34,26 +34,27 @@
 #jobs:  (test-server) is the name of the jobs just like js fn
 #defaults: sets a shared baseline configuration for every step inside that job-so you don't have to repeat same setting over and over...remember our Github repo sits at c:\dev\. which holds two folders (client/ and server/). When GitHub's bot downloads your repo, its terminal starts at the to root dec/, not inside server/ without defaults: noisy repetition, you would have towrite working-directory: server on everu single run step...so defaults: run : working-directory: server.
 #defaults: apply these defaut settings to steps in this job
- #run:    specifically for every "run:" terminal command..
-  #working-directory: server:..execute inside "server/" folder 
+#run:    specifically for every "run:" terminal command..
+#working-directory: server:..execute inside "server/" folder 
+
+
 name: CI
 
-on: 
- push:
-  branches: [main]
+on:
+  push:
+    branches: [main]
   pull_request:
-   branches: [main]
+    branches: [main]
 
 jobs:
- test-server:
-  runs-on: ubuntu-latest
+  test-server:
+    runs-on: ubuntu-latest
 
-  defaults:
-   run:
-    working-directory: server
+    defaults:
+      run:
+        working-directory: server
 
-    
-   steps:
+    steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4

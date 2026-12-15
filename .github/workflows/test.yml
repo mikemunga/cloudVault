@@ -1,0 +1,80 @@
+#yml or .yml stands for "YAML Ain't Markup Language" it s human-readable configuration file format designed for writing settings, rules, and instructions without the clutter of JSON {} or quotes
+
+#WHY YAML EXISTS (YAML vs.JSON)
+#in backend engineering, you already use JSON (package.json, tsconfig.json).JSON is great for machines, but noisy for humans-you cant add # comments in standard JSON, and every key needs double quotes and curly braces..YAML represents the exact same data sturctures as JSON (objects, arrays, strings, numbers, booleans), just using indentation (spaces) istead of brackets
+
+#Behind the scenes, when GitHub reads your test.yml file, its parser literally converts your YAML into a JSON object before executing it.
+
+#2: The 3 Core Building Blocks of YAML...everything you will ever write in .yml uses only three patterns
+#1 Key-Value Pairs (key: value): must have a colon followed by a space (name: CI, not name:CI)..strings usually do not need quotes unless they contain special characters like : or #
+
+#2: Nesting Via Indentation (Child Objects): Instead of {...}, you pass Enter and indent with 2 spaces to put keys inside another key..Strict rule: Always use spaces, never the Tab Key (YAML treats a Tab character as a syntax error)
+
+#3: Lists/Arrays (- item or [item1, item2]): Either put - (dash + space) on each line at the same indentation, or write inline brackets [main, dav]
+
+#3 WHY DEVOPS $ CLOUD TOOLS USE .yml EVERYWHERE..you'll see .yml across almost every modern backend/cloud tool - Github Actions (.github/workflows/test.yml), Docker Compose (docker-compose.yml), Render (render.yml), and Kubernetes-because engineers need to read configurations files quickly and leace # comments explaining why a rule exists
+
+#YAML is just a plain-text data format (like JSON), and Github ACtions reads .gethub/workflows/test.yml strictly as an instruction checklist for what to run when you push
+#1: your repo's core settings (visibility, collaborators, secrets) live in GitHub Settings on the website
+#2: Your git tracking rukes live in .gitignore
+#3: .github/workflows/test.yml is specifically your automation recipe-GitHub reads that YAML file and says : "Ok whenever code is pushed to main, spin up an ubuntu machine and run these exact steps"
+
+#CI Continous Intergration..is simple an automated robot on GitHub that runs npm run build and npm run build and npm run test for you every single time you push code-so code never slips throgh unnoticed
+#1: you push code from VS Code to GitHub (git push)
+#2: Github's bot wakes up (because of your test.yml file), spins up a clean computer in the cloud, and runs your exact commands (npm run build and npm run test)
+#Github gives your commit a report card...Green checkmark = Typescript compiled with zero errors and all test passed..Red X = something broke, and GitHub emails/alerts you immediately with the exact failing test
+
+#the boot looks at the folder path .github/workflows/test.yml and the on: trigger, while name: CI is just the human label displayed on Github's website..so name:...you can naem it anything
+# on: tells the bots when to wake up...when someone pushes, open a pull request to main
+#NB key with text afeter : (name: CI): the vakue is a simple string/number/boolean
+#Key with nothing after : (on: or push:): the value is the idented object on lines below it
+#jobs: is the list of tasks the bot should execute once on: triggers, and test-server: is the name...runs-on: what kind of computer do i need: you Ubuntu-latest (a fresh ubuntu linux machine)
+#Bot: defaults: run: working-directory: (which folder should terminal commands start in?): You: server (inside our server/ subfolder)
+#Bot steps: (what exact commands do i run one by one?): You: (our 5 steps: checkout code->install node -> npm ci -> npm run build -> npm run test)
+#jobs:  (test-server) is the name of the jobs just like js fn
+#defaults: sets a shared baseline configuration for every step inside that job-so you don't have to repeat same setting over and over...remember our Github repo sits at c:\dev\. which holds two folders (client/ and server/). When GitHub's bot downloads your repo, its terminal starts at the to root dec/, not inside server/ without defaults: noisy repetition, you would have towrite working-directory: server on everu single run step...so defaults: run : working-directory: server.
+#defaults: apply these defaut settings to steps in this job
+ #run:    specifically for every "run:" terminal command..
+  #working-directory: server:..execute inside "server/" folder 
+name: CI
+
+on: 
+ push:
+  branches: [main]
+  pull_request:
+   branches: [main]
+
+jobs:
+ test-server:
+  runs-on: ubuntu-latest
+
+  defaults:
+   run:
+    working-directory: server
+
+    
+   steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - run: npm ci
+      - run: npm run build
+
+      - run: npm run test
+        env:
+          NODE_ENV: test
+          PORT: "4000"
+          CORS_ORIGIN: http://localhost:5173
+          SUPABASE_S3_REGION: eu-north-1
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          REDIS_URL: ${{ secrets.REDIS_URL }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          SUPABASE_S3_ENDPOINT: ${{ secrets.SUPABASE_S3_ENDPOINT }}
+          SUPABASE_ACCESS_KEY_ID: ${{ secrets.SUPABASE_ACCESS_KEY_ID }}
+          SUPABASE_SECRET_ACCESS_KEY: ${{ secrets.SUPABASE_SECRET_ACCESS_KEY }}
+          SUPABASE_S3_BUCKET: ${{ secrets.SUPABASE_S3_BUCKET }}

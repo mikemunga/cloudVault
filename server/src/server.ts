@@ -4,7 +4,7 @@ import cors from "cors"
 import fs from "fs/promises";
 //streams come from node:fs 
 import fss, { ReadStream } from "node:fs";
-import { fileRouter , cleanupOrphanedUploads} from "./fileRoutes.js";
+import { fileRouter } from "./fileRoutes.js";
 import cookieParser from "cookie-parser";
 import { authRouter } from "./authRoutes.js";
 import { requireAuth } from "./authMiddleware.js";
@@ -15,9 +15,9 @@ import { logger } from "./logger.js";
 
  
     
-const app = express();
+export const app = express();
 
-const port = 3000;
+
 //proxy (specifically a reverse proxy) is a middleman server that sits between users on the internet and your Express backend-receiving every incoming req first and forwarding it to your Node.js app
 //ie visitors arrive at (https://onrender.com) that front desk is the reverse proxy (run by render , rilway, cloudFlre etc)..the receptionist handles HTTPS encryption checks traffic and walks the req back to node.js server
 //why trust proxy Matters Because of this middleman
@@ -26,16 +26,16 @@ const port = 3000;
 //app.set("trust-proxy, 1") because we have two ip's the proxy and user so calling trust 1, we trust one and never inspects it this leads to the second ip the real user's being inspected on each call
 //trust 1 you trust the 1 proxy directly connected to express so express accepts the ip rende..etc 
 app.set("trust proxy", 1);
-app.use(pinoHttp({ logger}))
+app.use(pinoHttp({ logger}));
 app.use(cors({
     origin : process.env.CORS_ORIGIN || "http://localhost:5173",
     credentials: true,
-}))
+}));
 
 app.use(express.json({limit: "100kb"}));
-app.use(cookieParser())
-app.use("/api/auth", authRouter)
-app.use("/api/files",apiLimiter, requireAuth, fileRouter)
+app.use(cookieParser());
+app.use("/api/auth", authRouter);
+app.use("/api/files",apiLimiter, requireAuth, fileRouter);
 
 
 
@@ -1384,13 +1384,3 @@ app.post("/api/upload/raw", async (request, response) => {
 
 */}
 
-app.listen(port, () => {
-    console.log(`Stream server ready on http://localhost:${port}`);
-
-
-    logger.info(`Server running on http://localhost:${port}`)
-    void cleanupOrphanedUploads();
-    setInterval(() => {
-        void cleanupOrphanedUploads();
-    }, 60 * 60 * 1000);
-})

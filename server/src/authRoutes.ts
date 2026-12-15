@@ -141,7 +141,7 @@ authRouter.get("/me", requireAuth, (request, response) => {
 });
 
 
-authRouter.post("/logout", (request, response) => {
+authRouter.post("/logout", (_, response) => {
     response.clearCookie("vault_token", {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",

@@ -227,7 +227,7 @@ fileRouter.post("/:id/confirm", async (request, response) => {
     } catch (err) {
         console.error("Confirm error:", err);
         console.log(err)
-        return response.status(600).json({error: "Failed to confirm upload"});
+        return response.status(500).json({error: "Failed to confirm upload"});
     }
 })
 
@@ -350,7 +350,7 @@ export async function cleanupOrphanedUploads() {
     try {
     const { rows } = await pool.query<{id: string; s3_key: string}>(
         `SELECT id, s3_key FROM uploaded_files
-         WHERE status ='PENDIND' AND created_at < NOW() - INTERVAL '1 hour'
+         WHERE status ='PENDING' AND created_at < NOW() - INTERVAL '1 hour'
         `
     );
     for (const row of rows) {

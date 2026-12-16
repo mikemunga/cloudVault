@@ -482,3 +482,117 @@ describe("Auth flow (/api/auth)", () => {
 
  })
 })
+
+
+
+
+describe("Upload lifecycle (/api/files/presign-upload -> /:id/confirm)", () => {
+  let mikeId: string;
+    beforeEach(async () => {
+        mikeId = crypto.randomUUID()
+        await pool.query(
+            `INSERT INTO users (id, email, password_hash)
+            VALUES ($1, $2, $3)
+            `,
+            [mikeId, `mike-upload-${mikeId}@test.com`, "hashed-password"]
+        )
+    });
+
+
+    it("creates a PENDING on presign-upload, hides it from GET /api/files, and rejects unsupported MIME types", async () => {
+
+        const cookie = authCookie(mikeId, `mike-upload-${mikeId}@test.com`)
+        const badRes = await request(app)
+        .post("/api/files/presign-upload")
+        .set("Cookie", cookie)
+        .send({filename: "virus.exe", mimeType: "application/x-msdownload", sizeBytes: 2048});
+
+        expect(badRes.status).toBe(400);
+
+        const okRes = await request(app)
+        .post("/api/files/presign-upload")
+        .set("Cookie", cookie)
+        .send({ filename: "photo.png", mimeType: "image/png", sizeBytes: 2048})
+
+        expect(okRes.status).toBe(201);
+        expect(okRes.body.uploadurl).toContain("http");
+        expect(okRes.body.file.original_name).toBe("photo.png");
+
+        const listRes = await request(app)
+        .get("/api/files")
+        .set("Cookie", cookie);
+
+        expect(listRes.status).toBe(200);
+        expect(listRes.body.files).toHaveLength(0);
+    });
+
+    it("confirms a valid PNG upload (PENDING -> READY) when S3 size and magic bytes match", async () => {
+        const cookie = authCookie(mikeId, `mike-upload-${mikeId}@test.com`);
+
+        const presign = await request(app)
+        .post("/api/files/presign-upload")
+        .set("Cookie", cookie)
+        .send({ filename: "avatar.png", mimeType: "image/png", sizeBytes: 512})
+        .expect(201);
+
+        const {id, s3_key} = presign.body.file;
+
+        const sendSpy = vi
+        .spyOn(s3Client, "send")
+        .mockResolvedValueOnce({Contents:[{Key: s3_key, Size:512}]} as never)
+        .mockResolvedValueOnce({
+            Body: {
+                transformToByteArray: async () => new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+            },
+        } as never);
+
+        const confirnRes = await request(app)
+        .post(`/api/files/${id}/confirm`)
+        .set("Cookie", cookie)
+
+        expect(confirnRes.status).toBe(200);
+        expect(confirnRes.body.file.status).toBe("READY");
+        expect(sendSpy).toHaveBeenCalledTimes(2);
+
+        const listRes = await request(app)
+        .get("/api/files")
+        .set("Cookie", cookie)
+
+        expect(listRes.body.files).toHaveLength(1);
+        expect(listRes.body.files[0].id).toBe(id);
+    });
+
+    it("rejects spoofed magic bytes with 400, deletes s3 object, and removes  DB row", async () => {
+        const cookie = authCookie(mikeId, `mike-upload-${mikeId}@test.com`);
+
+        const presign = await request(app)
+        .post("/api/files/presign-upload")
+        .set("Cookie", cookie)
+        .send({filename: "fake.png", mimeType: "image/png", sizeBytes: 512})
+        .expect(201)
+
+        const { id, s3_key} = presign.body.file;
+
+        const sendSpy = vi
+        .spyOn(s3Client, "send")
+        .mockResolvedValueOnce({
+            Contents: [{Key: s3_key, Size: 512}],
+        } as never)
+        .mockResolvedValueOnce({
+            Body: {
+                transformToByteArray: async () => new Uint8Array([0x4d, 0x5a, 0x90, 0x00])
+            },
+        } as never)
+        .mockResolvedValueOnce({} as never)
+
+       const confirmRes = await request(app)
+      .post(`/api/files/${id}/confirm`)
+      .set("Cookie", cookie);
+
+        expect(confirmRes.status).toBe(400);
+        expect(sendSpy).toHaveBeenCalledTimes(3);
+
+        const dbCheck = await pool.query(`SELECT id FROM uploaded_files WHERE id = $1`, [id]);
+         expect(dbCheck.rowCount).toBe(0);
+    })
+})

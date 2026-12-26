@@ -21,7 +21,7 @@ redis.quit()
 async function hset() {
 
 const status = await redis.hget("shop:42:job:109", "status");
-const job = await redis.HGETALL("shop:42:job:109")
+const job = await redis.hgetall("shop:42:job:109")
 console.log(status);
 console.log(job);
 await redis.quit()

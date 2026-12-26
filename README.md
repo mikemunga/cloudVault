@@ -31,7 +31,7 @@ CloudVault is a full-stack secure cloud storage application engineered to solve 
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com
+   git clone https://github.com/mikemunga/cloudVault
    cd cloudvault
    ```
 2. **Backend (`server/`):**

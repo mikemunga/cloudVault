@@ -15,6 +15,9 @@ import { pool } from "./db.js";
 import {  z } from "zod";
 import { scheduleOrphanCleanup } from "./fileQueue.js";
 export const fileRouter = express.Router();
+import {redis} from "./rateLimit.js";
+import { ca } from "zod/locales";
+const userFilesCacheKey = (ownerId: string) => `cacheIuser:${ownerId}:files`;
 
 const presignSchema = z.object ({
     filename: z.string().trim().min(1, "Filename is required").max(255, "Filename too long"),
@@ -227,6 +230,8 @@ fileRouter.post("/:id/confirm", async (request, response) => {
         [actualSize, id, ownerId]
         );   
          
+        await redis.unlink(userFilesCacheKey(ownerId)).catch(() => {});
+
         return response.json({ file: updated.rows[0]})
     } catch (err) {
         console.error("Confirm error:", err);
@@ -241,12 +246,30 @@ fileRouter.post("/:id/confirm", async (request, response) => {
 //on mount and refresh fetch
 fileRouter.get("/", async (request, response) => {
     try {
-        const ownerId = request.user?.userId
+        const ownerId = request.user!.userId;
+        const cacheKey = userFilesCacheKey(ownerId);
+
+         try {
+          const cached = await redis.get(cacheKey);
+
+          if(cached) {
+            return response.json({files: JSON.parse(cached)})
+          }
+         } catch (cacheErr) {
+            console.warn("Redis cache read skipped:", cacheErr)
+         }
+
         const result = await pool.query(
          `SELECT id, original_name, mime_type, size_bytes, created_at FROM uploaded_files WHERE status = 'READY' AND owner_id = $1
           ORDER BY created_at DESC`, [ownerId]
         );
-   
+        
+        try {
+            await redis.set(cacheKey, JSON.stringify(result.rows), "EX", 60)
+        } catch (cacheErr) {
+            console.warn("Redis cache write skipped", cacheErr)
+        }
+
         return response.json({files: result.rows})
     } catch (err) {
         console.log("list fires error:", err);
@@ -318,7 +341,7 @@ fileRouter.delete("/:id", async (request, response) => {
             return response.status(400).json({error: paramParsed.error.issues[0]?.message})
         }
         const { id } = paramParsed.data;
-        const ownerId = request.user?.userId
+        const ownerId = request.user!.userId
 
 
         const existing = await pool.query(
@@ -341,6 +364,9 @@ fileRouter.delete("/:id", async (request, response) => {
                 Key: s3_key,
             })
         );
+       
+        await redis.unlink(userFilesCacheKey(ownerId)).catch(() =>{});
+
         return response.json({deletedId: id})
     } catch (err) {
         console.error("delete error:", err);

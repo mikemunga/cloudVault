@@ -273,7 +273,7 @@ import crypto from "node:crypto";
 import { pool } from "./db.ts";
 import { s3Client } from "./s3Client.ts";
 import { fileQueue } from "./fileQueue.ts";
-
+import {redis} from "./rateLimit.ts"
 
 if(!secret) {
     throw new Error("secret is missing")
@@ -303,6 +303,7 @@ describe("GET /api/files (auth gate)", () => {
         expect(res.status).toBe(200)
         expect(res.body.files).toEqual([])
     })
+
 })
 
 //delete test
@@ -501,6 +502,8 @@ describe("Upload lifecycle (/api/files/presign-upload -> /:id/confirm)", () => {
     });
 
 
+
+
     it("creates a PENDING on presign-upload, hides it from GET /api/files, and rejects unsupported MIME types", async () => {
 
         const cookie = authCookie(mikeId, `mike-upload-${mikeId}@test.com`);
@@ -614,4 +617,37 @@ describe("Upload lifecycle (/api/files/presign-upload -> /:id/confirm)", () => {
         const dbCheck = await pool.query(`SELECT id FROM uploaded_files WHERE id = $1`, [id]);
          expect(dbCheck.rowCount).toBe(0);
     })
+
+
+it("caches GET /api/files in Redis (0 Postgres queries on hit) and invalidates via UNLINK on delete", async () => {
+  const cookie = authCookie(mikeId, `mike-cache-${mikeId}@test.com`);
+
+  const inserted = await pool.query(
+    `INSERT INTO uploaded_files (owner_id, s3_key, original_name, mime_type, size_bytes, status)
+     VALUES ($1, $2, 'cached.pdf', 'application/pdf', 1024, 'READY')
+     RETURNING id`,
+    [mikeId, `uploads/${mikeId}/cached-${Date.now()}.pdf`]
+  );
+  const fileId = inserted.rows[0].id;
+
+  // 1st GET -> Cache miss (queries Postgres and populates Redis)
+  const firstGet = await request(app).get("/api/files").set("Cookie", cookie).expect(200);
+  expect(firstGet.body.files.some((f: { id: string }) => f.id === fileId)).toBe(true);
+
+  // 2nd GET -> Cache hit (0 Postgres queries!)
+  const querySpy = vi.spyOn(pool, "query");
+  const secondGet = await request(app).get("/api/files").set("Cookie", cookie).expect(200);
+  expect(secondGet.body.files.some((f: { id: string }) => f.id === fileId)).toBe(true);
+  expect(querySpy).not.toHaveBeenCalled();
+  querySpy.mockRestore();
+
+  // DELETE -> Invalidates Redis cache via UNLINK
+  vi.spyOn(s3Client, "send").mockResolvedValueOnce({} as never);
+  await request(app).delete(`/api/files/${fileId}`).set("Cookie", cookie).expect(200);
+
+  const cachedAfterDelete = await redis.get(`cache:user:${mikeId}:files`);
+  expect(cachedAfterDelete).toBeNull();
+});
+
+
 })

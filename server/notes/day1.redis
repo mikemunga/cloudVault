@@ -53,3 +53,14 @@
 #and the connection options you pass into BullMQ
 #(maxRetriesPerRequest: null is required on BullMQ worker #connections)
 #Same command names in lowercase: Almost every Redis command #maps directly to an ioredis method with exact same name and argument order
+
+#-ioredis (installed via npm install ioredis) : Lives inside 
+#C:\dev\server\node_modules and sends commands (SET, GET, UNLINK) over TCP to port 6379
+#redis-server (installed separately via Docker Desktop or #WSL2): The actual background database program that holds #your keys in RAM and listens on 127.0.0.1:6379-just like     #PostgreSQL runs as its own seperate server while npm install #pg only istalls the Node driver
+
+#docker run -d --name redis-dev -p 127.0.0.1:6379:6379 -v redis-dev-data:/data redis:7-alpine redis-server --appendonly yes --maxmemory-policy noeviction
+
+#-d --name redis-dev: Runs Redis in background under a fixed name so you can reuse docker start redis-dev and docker stop redis-dev later without recreating it
+#-p 127.0.0.1:6379:6379: Binds port 6379 t0 localhost so nothing outside your laptop can connect to it
+-v redis-dev-data:/data: Saves data in a named Docker volume so keys survive container restarts
+#--appendonly yes --maxmemory-policy noeviction: Enables AOF durability and prevents Redis from silently evicting queued jobs once you add BullMQ later

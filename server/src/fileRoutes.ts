@@ -13,6 +13,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { s3Client } from "./s3Client.js"; 
 import { pool } from "./db.js";
 import {  z } from "zod";
+import { scheduleOrphanCleanup } from "./fileQueue.js";
 export const fileRouter = express.Router();
 
 const presignSchema = z.object ({
@@ -142,6 +143,9 @@ fileRouter.post("/presign-upload", async (request, response) => {
             `,
             [ownerId, s3Key, path.basename(filename), mimeType, sizeBytes]
         )
+        
+        const createdFile = dbResult.rows[0];
+        await scheduleOrphanCleanup(createdFile.id, createdFile.s3_key);
 
         return response.status(201).json({
             uploadurl,
@@ -346,6 +350,8 @@ fileRouter.delete("/:id", async (request, response) => {
 
 //cleaning orphaned files 
 //NB  YOU MUST USE TRY CATCH IN ALL SERVER LOGIC BECAUSE UNHANDLED ERROR  CRUSHES CALLS process.exit(1) dropping every user connection
+
+
 export async function cleanupOrphanedUploads() {
     try {
     const { rows } = await pool.query<{id: string; s3_key: string}>(

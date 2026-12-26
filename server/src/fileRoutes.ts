@@ -351,21 +351,3 @@ fileRouter.delete("/:id", async (request, response) => {
 //cleaning orphaned files 
 //NB  YOU MUST USE TRY CATCH IN ALL SERVER LOGIC BECAUSE UNHANDLED ERROR  CRUSHES CALLS process.exit(1) dropping every user connection
 
-
-export async function cleanupOrphanedUploads() {
-    try {
-    const { rows } = await pool.query<{id: string; s3_key: string}>(
-        `SELECT id, s3_key FROM uploaded_files
-         WHERE status ='PENDING' AND created_at < NOW() - INTERVAL '1 hour'
-        `
-    );
-    for (const row of rows) {
-        await s3Client.send(
-            new DeleteObjectCommand({Bucket: process.env.SUPABASE_S3_BUCKET, Key: row.s3_key})
-        );
-        await pool.query(`DELETE FROM uploaded_files WHERE id = $1`,[row.id])
-    }
-  } catch (err) {
-    console.log("Failed to query orphaned uploads:", err)
-  }
-}

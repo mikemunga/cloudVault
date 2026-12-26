@@ -18,7 +18,7 @@ export interface OrphanCleanupPayload {
 export function createBullRedisConnection() {
     return new Redis(process.env.REDIS_URL!, {
         maxRetriesPerRequest: null
-    });
+    })
 }
 
 export const fileQueue = new Queue<OrphanCleanupPayload>(FILE_QUEUE_NAME, {

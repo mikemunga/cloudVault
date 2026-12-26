@@ -272,6 +272,7 @@ import {describe, it, expect, beforeEach, afterEach, vi} from "vitest";
 import crypto from "node:crypto";
 import { pool } from "./db.ts";
 import { s3Client } from "./s3Client.ts";
+import { fileQueue } from "./fileQueue.ts";
 
 
 if(!secret) {
@@ -502,7 +503,8 @@ describe("Upload lifecycle (/api/files/presign-upload -> /:id/confirm)", () => {
 
     it("creates a PENDING on presign-upload, hides it from GET /api/files, and rejects unsupported MIME types", async () => {
 
-        const cookie = authCookie(mikeId, `mike-upload-${mikeId}@test.com`)
+        const cookie = authCookie(mikeId, `mike-upload-${mikeId}@test.com`);
+
         const badRes = await request(app)
         .post("/api/files/presign-upload")
         .set("Cookie", cookie)
@@ -526,9 +528,25 @@ describe("Upload lifecycle (/api/files/presign-upload -> /:id/confirm)", () => {
         expect(listRes.status).toBe(200);
         expect(listRes.body.files).toHaveLength(0);
     });
+     
+    it("Schedules a 1-hour  delayed BullMQ cleanup job on presig-upload", async () => {
+        const cookie = authCookie(mikeId,`mike-upload-${mikeId}@test.com`)
+        const res = await request(app)
+        .post("/api/files/presign-upload")
+        .set("Cookie", cookie)
+        .send({filename: "orphan.pdf", mimeType: "application/pdf", sizeBytes: 4096});
+
+        expect(res.status).toBe(201);
+
+        const delayedJob = await fileQueue.getJob(`cleanup-${res.body.file.id}`);
+        expect(delayedJob?.data.s3Key).toBe(res.body.file.s3_key);
+        expect(delayedJob?.opts.delay).toBe(60 * 60 * 1000);
+        
+        await delayedJob?.remove()
+    })
 
     it("confirms a valid PNG upload (PENDING -> READY) when S3 size and magic bytes match", async () => {
-        const cookie = authCookie(mikeId, `mike-upload-${mikeId}@test.com`);
+        const cookie =  authCookie(mikeId, `mike-upload-${mikeId}@test.com`);
 
         const presign = await request(app)
         .post("/api/files/presign-upload")

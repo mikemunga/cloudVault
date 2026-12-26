@@ -1,0 +1,77 @@
+#What Docker Compose Is...A multi-container blueprint: A Dockerfile builds one image (your Node API). A compose.yaml file describes a group of separate container (api, postgres, redis) and how they connect, store data, and start up together...Single Lifecyle: Instead of typing 3 separate docker run commands every morning, Compose lets you bring the whole group up, check its logs, or shut it down as one unit...Declarative vs. imperative: With docker run, you type instructions step by step in terminal. With compose.yaml, you describe the desired state on paper, and Compose compares what is running against that file and creates or updates only what cahanged
+
+#2 THE 4 BUILDING BLOCKS OF A CCOMPOSE FILE
+#*: Services: Each entry under the services section defines one container role (ie, your backend API, Your PostgreSQL database, and your Redis Cache). Each service gets its own container, image (either built from Dockerfile or pulled from Docker Hub), environment variables, and log stream
+
+#* Networks (automatic private DNS): Compose auto creates one isolated virtual network for the project and attaches every service in that file to it, inside that network, each service name works like a hostname-so your API container reaches PostgreQL using the name postgres and redis using the name redis, without hardcoding IP addresses
+
+#* Volumes: (persistent storage): A continer's own writable layer is temporary and vanishes when you remove the container. A named volume is a managed storage folder kept by Docker outside the container lifecycle. Mounting a named volume onto PostgreSQL's directory keeps your tables and rows intact even when you delete and recreate the db container
+
+#* Startup Order $ Health Checks: Starting two containers at the same time does not mean both are ready to accept traffic at the same millisecond . A dependency rule sets which contaimer starts first, and a health check runs a tiny raediness probe inside the bd or cache every few seconds until it answers that it is ready fro real conections
+
+#3 Poer Publishing vs Internal Networking
+#* Container-to-Container (no published port required), two services inside the same Compose network can alraedy talk to each other over their native ports (5432 for posgresql, 6379 for Redis) purely on the virtual network
+
+#* Windows host-to-container (published port required): Programs sitting outside Docker on your Windows laptop-like your browser hitting port 4000 or pgAdmin connecting to the container port
+
+#Why PostgreSQL and Redis Pair Together in Real Backends
+#*PostgreSql(Disk-Source of Truth)..stores structured data permanently in tables, rows, and columns on disk (via your Docker named volume). It enforces rule etc
+#* Redis (Ram-Speed Coordination): Keeps data directly in memory (RAM) as Key-value
+#* Why neither replaces the other: Putting everything in Redis risks losing data on crashes and costs far memory than disk, Querying PostgreSql on every repeated hot read or tight polling loop waste db connections and CPU
+#* NB you only build a custom image for code you wrote yourself (api) while posgre and redis are already written and packaged as ready-made official imges on Docker Hub..thats why compose.yaml uses build for api and image for redis and pg
+#* the api is just a service name not a keywork and "build" calls Dockerfile to build the image
+
+#* docker compose up -d postgres redis...docker: Runs the Docker command-line-program..compose: uses Docker compose to read compose.yaml in the current folder..up: Creates (if missing) and starts the listed services and their network/volumes.. -d: short for detached-runs the containers in the background so your terminal prompt returns immediately..postgres redis: starts only postgres and redis services
+
+#* docker compose ps..docker->runs the Docker command-line program..compose->Scopes the command to the services in compose.yaml..ps->process status->shows each container state (running, healthy) and published ports
+
+
+services:
+ postgres:
+  image: postgres:16-alpine
+  container_name: cloudvault-postgres
+  environment:
+   POSTGRES_USER: postgres
+   POSTGRES_PASSWORD: localdevpassword
+   POSTGRES_DB: cloudvault
+  ports:
+   - "55432:5432"
+  volumes:
+   - postgres_data:/var/lib/postgresql/data
+  healthcheck:
+   test: ["CMD-SHELL", "pg_isready -U postgres -d cloudvault"]
+   interval: 5s
+   timeout: 5s
+   retries: 5
+
+ redis:
+  image: redis:7-alpine
+  container_name: cloudvault-redis
+  command: ["redis-server", "--appendonly", "yes"]
+  ports:
+   - "6379:6379"
+  volumes:
+   - redis_data:/data
+  healthcheck:
+   test: ["CMD", "redis-cli", "ping"]
+   interval: 5s
+   timeout: 5s
+   retries: 5
+
+ api:
+  build: .
+  container_name: cloudvault-api
+  env_file:
+   -c.env
+  ports:
+    - "4000:4000"
+ 
+  depends_on:
+   postgres:
+    condition: service_healthy
+   redis:
+    condition: service_healthy
+
+volumes:
+ postgres_data:
+ redis_data:

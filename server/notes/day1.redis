@@ -1,0 +1,55 @@
+#1: What is redis (REmote Directory  Server) is an in-memory #data store.
+#-Unlike PostgreSQL (which stores tables/pages on disk and #caches
+#hot pages in RAM), Redis keeps your live dataset directly in #RAM
+#Result: sub-millisecond reads and writes, bounded by RAM size
+#Optional disk persistance (RDB snapshots & AOF command log) #-lets Redis reload keys
+#Redis reload keys and BullMQ jobs back into RAM after a #-restart
+
+#2: Languages involved (three separate layers)
+#Engine itself: Written in C for low memory overhead and raw #-speed
+#-Wire language: Redis does NOT use SQL or javascript syntax.
+
+#Clients talk to Redis over TCP using RESP (REdis #-Serialization Protocal) by sending simple space-separeted #commands COMMAND key arg1 arg2
+
+#-your app code (C:\dev\server\src\...): written in js/TS 
+#a client library (like ioredis, which  BullMQ uses) that
+# sends those RESP commands over TCP for you
+
+#-Server-side atomic scripts: Redis embeds a tiny lua engine 
+# so you can run multi-step check-and-update logic atomically
+#inside Redis
+
+#3: How Redis executes commands (single main thread)
+#- Network I/O multiplexes thousands of client socket at once.
+#-Ready commands enter a queue and run ONE AT A TIME on the 
+#main thread
+#-Because two commands never mutate a key at the exact same 
+# instant, every single command (like INCR or SET ... NX EX) 
+# is atomic without
+# PostgreSQL-style row locks or MVCC snapshots.
+#-Golden rule: never block that single thread with slow O(N)
+# commands
+#like KEYS * on large keyspaces; use SCAN instead, and UNLINK 
+# instead of DEL when freeing huge keys (UNLIK frees RAM on a 
+# background thread).
+
+#4. Data model (Keys -> typed values, no tables or joins)
+#-Every key is a binary-safe string, named with colons by
+# covection: shop:42:job:109
+#- Each key points to one typed value:
+# STRING -> single value, JSON string, or integer counter
+# HASH -> field-> value map flat head/tail push $ pop, BullMQ
+# queues
+# LIST -> ordered list (fast head/tail push & pop, BullMQ   #ques)
+#SET ->unordered unique strings(membership checks, dedup sets)
+#ZSET->unique strings sorted by float score (rate limits, #delays)
+#STREAM->append-only log with consumer groups (BullMQ events)
+#-Expiration (TTL) lives on the whole key (e.g EX 60), #automatically
+#removing temporary cache keys, locks, and rate-limit buckets
+
+# ioredis is the Node.js/Typescript client library that connects your app C:\dev\server\src..over TCP to the Redis #server and translates your JS/TS method calls into Redis #commands (RESP)
+
+#shared connection benefit with BullMQ: Because BullMQ uses ioredis under the hood learning ioredis covers both your #direct Redis calls (caching, rate limits, ideompotency locks)
+#and the connection options you pass into BullMQ
+#(maxRetriesPerRequest: null is required on BullMQ worker #connections)
+#Same command names in lowercase: Almost every Redis command #maps directly to an ioredis method with exact same name and argument order

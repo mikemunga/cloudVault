@@ -355,7 +355,7 @@ export async function cleanupOrphanedUploads() {
     );
     for (const row of rows) {
         await s3Client.send(
-            new DeleteObjectCommand({Bucket: process.env.BUCKET_NAME, Key: row.s3_key})
+            new DeleteObjectCommand({Bucket: process.env.SUPABASE_S3_BUCKET, Key: row.s3_key})
         );
         await pool.query(`DELETE FROM uploaded_files WHERE id = $1`,[row.id])
     }

@@ -343,7 +343,7 @@ describe("DELETE /api/files:id (ownership)", () => {
         )
 
         const isnserted = await pool.query(
-            `INSERT INTO uploaded_files (owner_id, s3_key, original_name, mime_type, size_bytes, status)
+          `INSERT INTO uploaded_files (owner_id, s3_key,  original_name, mime_type, size_bytes, status)
             VALUES ($1, $2, 'notes.text', 'text/plain', 128, 'READY')
             RETURNING id
             `,
@@ -362,6 +362,7 @@ describe("DELETE /api/files:id (ownership)", () => {
         )
         vi.resetAllMocks();
     });
+
 
     it("blocks sam from deletiing mike's file (404) and keeps the DB row", async () => {
         const res = await request(app)
@@ -419,7 +420,7 @@ describe("Auth flow (/api/auth)", () => {
 
  afterEach(async () => {
     if(credentials.length > 0) {
-        await pool.query(`DELETE FROM users WHERE email = ANY($1::test[])`,
+        await pool.query(`DELETE FROM users WHERE email = ANY($1::text[])`,
             [credentials]
         )
     }
